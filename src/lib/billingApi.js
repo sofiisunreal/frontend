@@ -16,7 +16,7 @@ function signalFor(signal) {
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
-/** GET: {has_lifetime_access, entitlement_status, purchase_required}. */
+/** GET: validated tier/access state and account, budget, savings-goal usage. */
 export async function getAccessStatus({ signal } = {}) {
   return validateAccessStatus(await api(BILLING_ENDPOINTS.access, { cache: "no-store", signal: signalFor(signal) }));
 }

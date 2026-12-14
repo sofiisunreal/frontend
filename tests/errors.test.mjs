@@ -68,6 +68,29 @@ test('checkout conflicts, owned-purchase lookup and deletion blockers have safe 
  assert.match(normalizeError(apiError(404,{detail:'Purchase not found.'}),{context:'paymentVerify'}).message,/account used at checkout/);
  assert.match(normalizeError(apiError(409,{detail:'ProtectedError billing_entitlement'}),{context:'deleteAccount'}).message,/Help/);
 });
+test('Free resource-limit errors use validated backend usage and offer an upgrade action',()=>{
+ const error=apiError(403,{code:'free_limit_reached',limit_name:'accounts',limit:2,used:2});
+ const result=normalizeError(error);
+ assert.equal(result.kind,'free-limit');
+ assert.equal(result.action,'upgrade');
+ assert.equal(result.message,"You have reached the Free plan limit of 2 accounts. Upgrade to Plus for unlimited accounts.");
+ assert.match(result.message,/Upgrade to Plus/);
+ for(const payload of [
+  {code:'free_limit_reached',limit_name:'unknown',limit:2,used:2},
+  {code:'free_limit_reached',limit_name:'budgets',limit:'2',used:2},
+  {code:'free_limit_reached',limit_name:'savings_goals',limit:1,used:-1},
+ ]) {
+  const safe=normalizeError(apiError(403,payload));
+  assert.equal(safe.action,'upgrade');
+  assert.doesNotMatch(safe.message,/undefined|NaN/);
+  assert(!safe.message.includes('unknown'));
+ }
+  // Test resource-specific messages
+  const budgetsError = apiError(403,{code:'free_limit_reached',limit_name:'budgets',limit:2,used:2});
+  assert.equal(normalizeError(budgetsError).message,"You have reached the Free plan limit of 2 budgets. Upgrade to Plus for unlimited budgets.");
+  const savingsError = apiError(403,{code:'free_limit_reached',limit_name:'savings_goals',limit:1,used:1});
+  assert.equal(normalizeError(savingsError).message,"You have reached the Free plan limit of 1 active savings goal. Upgrade to Plus for unlimited savings goals.");
+});
 test('reset-link failures are explicit; missing reset accounts do not falsely claim email delivery',()=>{
  assert.equal(normalizeError(apiError(400,{error:'Invalid or expired password reset link.'}),{context:'reset'}).kind,'reset-link');
  const r=normalizeError(apiError(404,{detail:'User does not exist'}),{context:'forgot'});assert(!/sent|account.*not exist/i.test(r.message));

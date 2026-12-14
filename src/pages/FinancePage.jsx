@@ -31,16 +31,102 @@ const metadata = {
   Categories: { title: "Categories", description: "Organise income and spending with categories that fit your life.", singular: "category", icon: Filter },
 };
 
-export default function FinancePage({ screen, initialAction, profile, theme, onThemeChange, onProfileChange, onReopenOnboarding, navigate, logoutBusy }) {
-  if (screen === "Overview") return <Dashboard navigate={navigate} profile={profile} theme={theme} onThemeChange={onThemeChange} />;
+export default function FinancePage({ screen, initialAction, profile, access, theme, onThemeChange, onProfileChange, onReopenOnboarding, navigate, logoutBusy }) {
+  if (screen === "Overview") return <Dashboard navigate={navigate} profile={profile} access={access} theme={theme} onThemeChange={onThemeChange} />;
   if (screen === "Help") return <HelpPage navigate={navigate} onReopenOnboarding={onReopenOnboarding} />;
   if (["Privacy policy", "Terms of service", "Legal updates"].includes(screen)) return <LegalDraftPage path={screen === "Privacy policy" ? "/privacy-policy" : screen === "Terms of service" ? "/terms-of-service" : "/legal-updates"} navigate={navigate} theme={theme} onThemeChange={onThemeChange} embedded />;
   if (screen === "Exchange rates") return <ExchangePage />;
-  if (screen === "Settings") return <SettingsPage logoutBusy={logoutBusy} profile={profile} theme={theme} onThemeChange={onThemeChange} onReopenOnboarding={onReopenOnboarding} onProfileChange={onProfileChange} onLogout={navigate} navigate={navigate} />;
-  return <ResourcePage key={screen} screen={screen} initialAction={initialAction} navigate={navigate} />;
+  if (screen === "Settings") return <SettingsPage logoutBusy={logoutBusy} profile={profile} access={access} theme={theme} onThemeChange={onThemeChange} onReopenOnboarding={onReopenOnboarding} onProfileChange={onProfileChange} onLogout={navigate} navigate={navigate} />;
+  return <ResourcePage key={screen} screen={screen} initialAction={initialAction} navigate={navigate} access={access} />;
 }
 
-function Dashboard({ navigate, profile, theme, onThemeChange }) {
+function DashboardUsage({ access, navigate }) {
+  const isPlus = access.tier === "plus";
+  const limits = access.limits || {};
+  const accountsLimit = limits.accounts || { limit: null, used: 0, unlimited: true };
+  const budgetsLimit = limits.budgets || { limit: null, used: 0, unlimited: true };
+  const savingsGoalsLimit = limits.savings_goals || { limit: null, used: 0, unlimited: true };
+
+  if (isPlus) {
+    return (
+      <section className="dashboard-usage" aria-label="Plan and usage">
+        <div className="dashboard-section-head">
+          <h2>Plan & usage</h2>
+          <span className="usage-tier-badge">
+            <BadgeDollarSign size={14} /> Budgetly Plus
+          </span>
+        </div>
+        <div className="usage-grid">
+          <div className="usage-item">
+            <span className="usage-label">Accounts</span>
+            <div className="usage-value">
+              <span className="usage-count">{accountsLimit.used}</span>
+              <span className="usage-separator">/</span>
+              <span className="usage-unlimited">Unlimited</span>
+            </div>
+          </div>
+          <div className="usage-item">
+            <span className="usage-label">Budgets</span>
+            <div className="usage-value">
+              <span className="usage-count">{budgetsLimit.used}</span>
+              <span className="usage-separator">/</span>
+              <span className="usage-unlimited">Unlimited</span>
+            </div>
+          </div>
+          <div className="usage-item">
+            <span className="usage-label">Savings goals</span>
+            <div className="usage-value">
+              <span className="usage-count">{savingsGoalsLimit.used}</span>
+              <span className="usage-separator">/</span>
+              <span className="usage-unlimited">Unlimited</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="dashboard-usage" aria-label="Plan and usage">
+      <div className="dashboard-section-head">
+        <h2>Plan & usage</h2>
+        <span className="usage-tier-badge">Free plan</span>
+      </div>
+      <div className="usage-grid">
+        <div className="usage-item">
+          <span className="usage-label">Accounts</span>
+          <div className="usage-value">
+            <span className="usage-count">{accountsLimit.used}</span>
+            <span className="usage-separator">/</span>
+            <span className="usage-limit">{accountsLimit.limit ?? 2}</span>
+          </div>
+          {accountsLimit.used >= (accountsLimit.limit ?? 2) && <span className="usage-suffix">Limit reached</span>}
+        </div>
+        <div className="usage-item">
+          <span className="usage-label">Budgets</span>
+          <div className="usage-value">
+            <span className="usage-count">{budgetsLimit.used}</span>
+            <span className="usage-separator">/</span>
+            <span className="usage-limit">{budgetsLimit.limit ?? 2}</span>
+          </div>
+          {budgetsLimit.used >= (budgetsLimit.limit ?? 2) && <span className="usage-suffix">Limit reached</span>}
+        </div>
+        <div className="usage-item">
+          <span className="usage-label">Savings goals</span>
+          <div className="usage-value">
+            <span className="usage-count">{savingsGoalsLimit.used}</span>
+            <span className="usage-separator">/</span>
+            <span className="usage-limit">{savingsGoalsLimit.limit ?? 1}</span>
+          </div>
+          {savingsGoalsLimit.used >= (savingsGoalsLimit.limit ?? 1) && <span className="usage-suffix">Limit reached</span>}
+        </div>
+      </div>
+      <button className="primary-button usage-upgrade" onClick={() => navigate("/settings")}>Explore Budgetly Plus <ArrowRight size={15} /></button>
+    </section>
+  );
+}
+
+function Dashboard({ navigate, profile, access, theme, onThemeChange }) {
   const [data, setData] = useState(null);
   const [monthValue, setMonthValue] = useState(() => today().slice(0, 7));
   const [busy, setBusy] = useState(true);
@@ -99,6 +185,7 @@ function Dashboard({ navigate, profile, theme, onThemeChange }) {
         <button className="primary-button" onClick={() => navigate("/transactions?new=1")}><Plus size={17} />Add transaction</button>
       </div>
     </div>
+    {access && <DashboardUsage access={access} navigate={navigate} />}
     {!name && <div className="profile-completion-note"><p>Add your name to make Budgetly feel more like you.</p><button type="button" className="text-button" onClick={() => navigate("/settings")}>Complete profile <ArrowRight size={15} /></button></div>}
     {!onboardingHidden && (!onboardingCompletedBefore || onboardingRequested) && onboardingData && (!onboardingComplete || onboardingRequested) && <div className="dashboard-setup dashboard-setup-top">
       <GettingStartedChecklist progress={onboardingData} complete={onboardingComplete} onDismiss={() => { localStorage.setItem(`budgetly.onboarding.hidden.${profile.id}`, "true"); localStorage.removeItem(`budgetly.onboarding.reopen.${profile.id}`); setOnboardingHidden(true); }} navigate={navigate} profile={profile} />
@@ -139,7 +226,7 @@ function Dashboard({ navigate, profile, theme, onThemeChange }) {
             <button onClick={() => navigate("/savings")}><Leaf size={18} /><span>Savings goals</span><strong>{data.savings?.active_goals ?? 0}</strong><ArrowUpRight size={15} /></button>
             <button onClick={() => navigate("/loans")}><HandCoins size={18} /><span>Open loans</span><strong>{data.loans?.active ?? 0}</strong><ArrowUpRight size={15} /></button>
           </div>
-          <div className="orbit-plans-close"><svg viewBox="0 0 48 32" width="45" height="32" fill="none" stroke="currentColor" strokeWidth=".8" aria-hidden="true"><ellipse cx="24" cy="16" rx="22" ry="8" transform="rotate(-25 24 16)"/><ellipse cx="24" cy="16" rx="22" ry="8" transform="rotate(25 24 16)"/></svg><p>Small steps.<br />Room for what’s next.</p></div>
+          <div className="orbit-plans-close"><svg viewBox="0 0 48 32" width="45" height="32" fill="none" stroke="currentColor" strokeWidth=".8" aria-hidden="true"><ellipse cx="24" cy="16" rx="22" ry="8" transform="rotate(-25 24 16)" /><ellipse cx="24" cy="16" rx="22" ry="8" transform="rotate(25 24 16)" /></svg><p>Small steps.<br />Room for what’s next.</p></div>
         </section>
       </div>
       <footer className="orbit-dashboard-footer"><span>Personal finance <span aria-hidden="true">/</span> Budgetly</span><span>{monthLabel(data.month)}</span></footer>
@@ -270,7 +357,62 @@ function monthLabel(value) {
   return new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(new Date(year, monthIndex - 1, 1));
 }
 
-function ResourcePage({ screen, initialAction, navigate }) {
+function ResourcePageUsage({ access, screen, atLimit, navigate }) {
+  const isFree = access.tier === "free" && !access.has_plus_access;
+  const limits = access.limits || {};
+
+  const getLimitData = (resource) => {
+    const limitData = limits[resource];
+    if (!limitData || limitData.unlimited) return null;
+    return { limit: limitData.limit, used: limitData.used };
+  };
+
+  if (screen === "Accounts") {
+    const accountsLimit = getLimitData("accounts");
+    if (!accountsLimit) return null;
+    return (
+      <div className="resource-page-usage">
+        <div className="usage-text">
+          <span>Accounts: <strong>{accountsLimit.used}</strong> of <strong>{accountsLimit.limit ?? 2}</strong></span>
+          {atLimit && <span className="usage-limit-reached">Limit reached</span>}
+        </div>
+        {isFree && atLimit && <button className="primary-button usage-upgrade" onClick={() => navigate("/settings")}>Explore Budgetly Plus <ArrowRight size={15} /></button>}
+      </div>
+    );
+  }
+
+  if (screen === "Budgets & Savings") {
+    const budgetsLimit = getLimitData("budgets");
+    if (!budgetsLimit) return null;
+    return (
+      <div className="resource-page-usage">
+        <div className="usage-text">
+          <span>Budgets: <strong>{budgetsLimit.used}</strong> of <strong>{budgetsLimit.limit ?? 2}</strong></span>
+          {atLimit && <span className="usage-limit-reached">Limit reached</span>}
+        </div>
+        {isFree && atLimit && <button className="primary-button usage-upgrade" onClick={() => navigate("/settings")}>Explore Budgetly Plus <ArrowRight size={15} /></button>}
+      </div>
+    );
+  }
+
+  if (screen === "Savings goals") {
+    const savingsGoalsLimit = getLimitData("savings_goals");
+    if (!savingsGoalsLimit) return null;
+    return (
+      <div className="resource-page-usage">
+        <div className="usage-text">
+          <span>Active savings goals: <strong>{savingsGoalsLimit.used}</strong> of <strong>{savingsGoalsLimit.limit ?? 1}</strong></span>
+          {atLimit && <span className="usage-limit-reached">Limit reached</span>}
+        </div>
+        {isFree && atLimit && <button className="primary-button usage-upgrade" onClick={() => navigate("/settings")}>Explore Budgetly Plus <ArrowRight size={15} /></button>}
+      </div>
+    );
+  }
+
+  return null;
+}
+
+function ResourcePage({ screen, initialAction, navigate, access }) {
   const info = metadata[screen];
   const [rows, setRows] = useState([]);
   const [accounts, setAccounts] = useState([]);
@@ -338,14 +480,14 @@ function ResourcePage({ screen, initialAction, navigate }) {
   }
   async function goalAction(row, action) {
     setPendingAction({ kind: "goal", id: row.id, action });
-    setNotice("");setActionError("");
+    setNotice(""); setActionError("");
     try { await api(`/api/savings/goals/${row.id}/${action}/`, { method: "POST" }); setNotice(({ pause: "Goal paused.", resume: "Goal resumed.", close: "Goal closed.", cancel: "Goal cancelled." })[action]); await load(); }
     catch (err) { setActionError(formErrorMessage(err, { context: "savings" })); }
     finally { setPendingAction(null); }
   }
   async function planAction(plan, action) {
     setPendingAction({ kind: "plan", id: plan.id, action });
-    setNotice("");setActionError("");
+    setNotice(""); setActionError("");
     try { await api(`/api/savings/plans/${plan.id}/${action}/`, { method: "POST" }); setNotice(`Savings plan ${action === "pause" ? "paused" : action === "resume" ? "resumed" : `${action}d`}.`); await load(); }
     catch (err) { setActionError(formErrorMessage(err, { context: "savings" })); }
     finally { setPendingAction(null); }
@@ -357,9 +499,27 @@ function ResourcePage({ screen, initialAction, navigate }) {
 
   const columns = buildColumns(screen, { accounts, categories });
   const setupAction = !busy && !error && ((screen === "Transactions" && accounts.length === 0) || (screen === "Transfers" && accounts.length < 2) || (screen === "Loans" && accounts.length === 0) || (screen === "Budgets & Savings" && categories.filter((item) => item.category_type === "expense").length === 0));
+
+  // Check freemium limits for resource creation
+  const isFreeUser = access?.tier === "free" && !access?.has_plus_access;
+  const getLimit = (resource) => {
+    const limitData = access?.limits?.[resource];
+    if (!limitData || limitData.unlimited) return null;
+    return { limit: limitData.limit, used: limitData.used };
+  };
+  const accountsLimit = getLimit("accounts");
+  const budgetsLimit = getLimit("budgets");
+  const savingsGoalsLimit = getLimit("savings_goals");
+  const atAccountsLimit = isFreeUser && accountsLimit && accountsLimit.used >= accountsLimit.limit;
+  const atBudgetsLimit = isFreeUser && budgetsLimit && budgetsLimit.used >= budgetsLimit.limit;
+  const atSavingsGoalsLimit = isFreeUser && savingsGoalsLimit && savingsGoalsLimit.used >= savingsGoalsLimit.limit;
+  const atLimitForScreen = (screen === "Accounts" && atAccountsLimit) || (screen === "Budgets & Savings" && atBudgetsLimit) || (screen === "Savings goals" && atSavingsGoalsLimit);
   const rowActions = (row) => <>{screen === "Savings goals" && <><button className="small-action" onClick={() => setDialog({ kind: "contribute", row })}>Add funds</button><button className="small-action" onClick={() => startCreate("edit", row)}>Edit</button>{["active", "paused"].includes(row.status) && <LoadingButton className="small-action" disabled={Boolean(pendingAction)} busy={pendingAction?.kind === "goal" && pendingAction.id === row.id && ["pause", "resume"].includes(pendingAction.action)} loadingLabel={row.status === "paused" ? "Resuming…" : "Pausing…"} onClick={() => changeGoal(row, row.status === "paused" ? "active" : "paused")}>{row.status === "paused" ? "Resume" : "Pause"}</LoadingButton>}{["active", "paused", "target_reached"].includes(row.status) && <LoadingButton className="small-action" disabled={Boolean(pendingAction)} busy={pendingAction?.kind === "goal" && pendingAction.id === row.id && pendingAction.action === "close"} loadingLabel="Closing…" onClick={() => goalAction(row, "close")}>Close</LoadingButton>}{!["closed", "cancelled"].includes(row.status) && <LoadingButton className="small-action danger-text" disabled={Boolean(pendingAction)} busy={pendingAction?.kind === "goal" && pendingAction.id === row.id && pendingAction.action === "cancel"} loadingLabel="Cancelling…" onClick={() => goalAction(row, "cancel")}>Cancel</LoadingButton>}</>}{screen === "Loans" && <><button className="small-action" onClick={() => setDialog({ kind: "repayment", row })} disabled={Number(row.total_outstanding ?? row.remaining_amount) <= 0}>Repay</button><button className="small-action" onClick={() => startCreate("edit", row)}>Edit</button><LoadingButton className="small-action danger-text" busy={pendingAction?.kind === "remove" && pendingAction.id === row.id} disabled={Boolean(pendingAction)} loadingLabel="Deleting…" onClick={() => setDialog({ kind: "confirm-delete", row })}>Delete</LoadingButton></>}{screen === "Accounts" && <><button className="small-action" onClick={() => startCreate("edit", row)}>Edit</button><LoadingButton className="small-action" busy={pendingAction?.kind === "remove" && pendingAction.id === row.id} disabled={Boolean(pendingAction)} loadingLabel="Archiving…" onClick={() => setDialog({ kind: "confirm-delete", row })}>Archive</LoadingButton></>}{screen !== "Accounts" && screen !== "Savings goals" && screen !== "Loans" && !(screen === "Categories" && row.user == null) && <><button className="small-action" onClick={() => startCreate("edit", row)}>Edit</button><LoadingButton className="small-action danger-text" busy={pendingAction?.kind === "remove" && pendingAction.id === row.id} disabled={Boolean(pendingAction)} loadingLabel="Deleting…" onClick={() => setDialog({ kind: "confirm-delete", row })}>Delete</LoadingButton></>}</>;
   return <div className="page-content resource-page" data-resource={screen}>
-    <div className="page-intro"><div><h1>{info.title}</h1><p className="muted-text">{info.description}</p></div><div className="resource-primary-actions">{screen === "Loans" && <button className="secondary-button" onClick={() => startCreate("repayment")}><ArrowLeftRight size={15} />Record repayment</button>}<button className="primary-button" disabled={setupAction} onClick={() => startCreate()}><Plus size={17} />New {info.singular}</button></div></div>
+    <div className="page-intro"><div><h1>{info.title}</h1><p className="muted-text">{info.description}</p></div><div className="resource-primary-actions">{screen === "Loans" && <button className="secondary-button" onClick={() => startCreate("repayment")}><ArrowLeftRight size={15} />Record repayment</button>}<button className="primary-button" disabled={setupAction || atLimitForScreen} onClick={() => startCreate()}><Plus size={17} />New {info.singular}</button></div></div>
+    {access && (screen === "Accounts" || screen === "Budgets & Savings" || screen === "Savings goals") && (
+      <ResourcePageUsage access={access} screen={screen} atLimit={atLimitForScreen} navigate={navigate} />
+    )}
     {notice && <p className="inline-notice" role="status"><Check size={16} />{notice}<button aria-label="Dismiss message" onClick={() => setNotice("")}><X size={15} /></button></p>}
     {error && <ErrorState error={error} retry={load} compact />}
     <ErrorNotice message={actionError} />
@@ -368,10 +528,10 @@ function ResourcePage({ screen, initialAction, navigate }) {
     {screen === "Savings goals" && <p className="backend-note">Goal contributions are tracked separately. The current API does not post them as account transactions.</p>}
     {setupAction && <p className="backend-note">{screen === "Transfers" ? "Add at least two active accounts before creating a transfer." : screen === "Budgets & Savings" ? "Create an expense category before setting a budget." : "Add an account before recording this activity."}</p>}
     {screen === "Savings goals" && <div className="goal-action-row"><button className="secondary-button" onClick={() => startCreate("contribute")}><Plus size={15} />Record contribution</button><button className="secondary-button" onClick={() => startCreate("withdraw")}><ArrowUpRight size={15} />Record withdrawal</button><button className="secondary-button" onClick={() => startCreate("plan")}><CalendarDays size={15} />Create saving plan</button></div>}
-    {busy ? <ResourceLoading screen={screen} title={info.title} columns={columns} /> : error ? null : visibleRows.length ? <section className="resource-collection" aria-label={info.title + " records"}><div className="resource-collection-heading"><h2>{screen === "Loans" ? "Your loan agreements" : screen === "Accounts" ? "Your accounts" : screen === "Transactions" ? "Your activity" : info.title}</h2><span>{visibleRows.length} {visibleRows.length === 1 ? info.singular : info.singular === "category" ? "categories" : info.singular + "s"}</span></div>{screen === "Loans" ? <div className="loan-records">{visibleRows.map((row) => <LoanRecord key={row.id} row={row} columns={columns} actions={rowActions(row)} />)}</div> : <div className="table-wrap"><table className="data-table" role="table" aria-label={info.title}><thead role="rowgroup"><tr role="row">{columns.map((col) => <th key={col.key} scope="col" className={"record-col-" + col.key} id={"record-head-" + col.key} role="columnheader">{col.label}</th>)}<th id="record-head-actions" scope="col" role="columnheader"><span className="visually-hidden">Actions</span></th></tr></thead><tbody role="rowgroup">{visibleRows.map((row) => <tr key={row.id} role="row">{columns.map((col) => <td key={col.key} className={"record-col-" + col.key} headers={"record-head-" + col.key} role="cell" data-label={col.label}>{col.render ? col.render(row) : row[col.key] ?? "—"}</td>)}<td className="row-actions" headers="record-head-actions" role="cell" data-label="Actions"><div className="record-actions">{rowActions(row)}</div></td></tr>)}</tbody></table></div>}</section> : <EmptyState icon={screen === "Categories" ? Filter : Wallet} title={query ? "No matching records" : setupAction ? "One thing to add first" : screen === "Categories" ? "Start with your first category" : emptyTitle(screen)} copy={query ? "Try another search or clear the filter." : setupAction ? screen === "Transfers" ? "Create two accounts before recording a transfer." : screen === "Budgets & Savings" ? "Add an expense category first so your limit is attached to the right spending." : "Add an account first so this activity changes the right balance." : screen === "Categories" ? "Categories keep income and spending organised. Create one now, then use it straight away when you add a matching transaction." : `Add your first ${info.singular} to see it here.`} action={query ? null : setupAction ? (screen === "Transfers" ? "Add accounts" : screen === "Budgets & Savings" ? "Add an expense category" : "Add an account") : screen === "Categories" ? "Add category" : `Add ${info.singular}`} onClick={() => query ? setQuery("") : setupAction ? navigate(screen === "Budgets & Savings" ? "/categories?new=1" : "/accounts?new=1") : startCreate()} />}
+    {busy ? <ResourceLoading screen={screen} title={info.title} columns={columns} /> : error ? null : visibleRows.length ? <section className="resource-collection" aria-label={info.title + " records"}><div className="resource-collection-heading"><h2>{screen === "Loans" ? "Your loan agreements" : screen === "Accounts" ? "Your accounts" : screen === "Transactions" ? "Your activity" : info.title}</h2><span>{visibleRows.length} {visibleRows.length === 1 ? info.singular : info.singular === "category" ? "categories" : info.singular + "s"}</span></div>{screen === "Loans" ? <div className="loan-records">{visibleRows.map((row) => <LoanRecord key={row.id} row={row} columns={columns} actions={rowActions(row)} />)}</div> : <div className="table-wrap"><table className="data-table" role="table" aria-label={info.title}><thead role="rowgroup"><tr role="row">{columns.map((col) => <th key={col.key} scope="col" className={"record-col-" + col.key} id={"record-head-" + col.key} role="columnheader">{col.label}</th>)}<th id="record-head-actions" scope="col" role="columnheader"><span className="visually-hidden">Actions</span></th></tr></thead><tbody role="rowgroup">{visibleRows.map((row) => <tr key={row.id} role="row">{columns.map((col) => <td key={col.key} className={"record-col-" + col.key} headers={"record-head-" + col.key} role="cell" data-label={col.label}>{col.render ? col.render(row) : row[col.key] ?? "—"}</td>)}<td className="row-actions" headers="record-head-actions" role="cell" data-label="Actions"><div className="record-actions">{rowActions(row)}</div></td></tr>)}</tbody></table></div>}</section> : <EmptyState icon={screen === "Categories" ? Filter : Wallet} title={query ? "No matching records" : setupAction ? "One thing to add first" : atLimitForScreen ? `Free limit reached for ${info.singular}s` : screen === "Categories" ? "Start with your first category" : emptyTitle(screen)} copy={query ? "Try another search or clear the filter." : setupAction ? screen === "Transfers" ? "Create two accounts before recording a transfer." : screen === "Budgets & Savings" ? "Add an expense category first so your limit is attached to the right spending." : "Add an account first so this activity changes the right balance." : atLimitForScreen ? `You have reached the Free plan limit of ${atAccountsLimit ? "2 accounts" : atBudgetsLimit ? "2 budgets" : "1 active savings goal"}. Upgrade to Budgetly Plus for unlimited ${info.singular.toLowerCase()}s.` : screen === "Categories" ? "Categories keep income and spending organised. Create one now, then use it straight away when you add a matching transaction." : `Add your first ${info.singular} to see it here.`} action={query ? null : setupAction ? (screen === "Transfers" ? "Add accounts" : screen === "Budgets & Savings" ? "Add an expense category" : "Add an account") : atLimitForScreen ? "Explore Budgetly Plus" : screen === "Categories" ? "Add category" : `Add ${info.singular}`} onClick={() => query ? setQuery("") : setupAction ? navigate(screen === "Budgets & Savings" ? "/categories?new=1" : "/accounts?new=1") : atLimitForScreen ? navigate("/settings") : startCreate()} />}
     {screen === "Savings goals" && <SavingsPlans pendingAction={pendingAction} plans={goals} goalRows={rows} onAction={planAction} />}
     {screen === "Savings goals" && <SavingsActivity contributions={contributions} withdrawals={withdrawals} goalRows={rows} />}
-    {dialog && <ResourceDialog screen={screen} dialog={dialog} accounts={accounts} categories={categories} goals={screen === "Savings goals" || screen === "Loans" ? rows : []} navigate={navigate} onClose={() => setDialog(null)} onSaved={async (message) => { setDialog(null); setNotice(message); await load(); }} onDelete={async (row) => { await remove(row);setDialog(null); }} />}
+    {dialog && <ResourceDialog screen={screen} dialog={dialog} accounts={accounts} categories={categories} goals={screen === "Savings goals" || screen === "Loans" ? rows : []} navigate={navigate} onClose={() => setDialog(null)} onSaved={async (message) => { setDialog(null); setNotice(message); await load(); }} onDelete={async (row) => { await remove(row); setDialog(null); }} />}
   </div>;
 }
 
@@ -450,7 +610,7 @@ function ResourceDialog({ screen, dialog, accounts, categories, goals, navigate,
   if (kind === "confirm-delete") {
     const isArchive = screen === "Accounts";
     const recordName = dialog.row.description || dialog.row.name || dialog.row.person_name;
-    return <Modal title={isArchive ? "Archive this account?" : "Delete this record?"} onClose={onClose}><p className="dialog-copy">{isArchive ? `“${dialog.row.name}” will be removed from your active account list and overview totals. Its transaction history remains recorded.` : `This removes “${recordName}” from your records.`}</p><ErrorNotice message={error} /><div className="dialog-actions"><button className="secondary-button" onClick={onClose}>Keep record</button><LoadingButton className="danger-button" busy={busy} loadingLabel={isArchive ? "Archiving account…" : "Deleting record…"} onClick={async event => { const panel = event.currentTarget.closest('[role="dialog"]');setBusy(true);setError("");try { await onDelete(dialog.row); } catch (error) { setError(formErrorMessage(error, { context: isArchive ? "archive" : "remove" }));focusFormError(panel); } finally { setBusy(false); } }}>{isArchive ? "Archive account" : "Delete record"}</LoadingButton></div></Modal>;
+    return <Modal title={isArchive ? "Archive this account?" : "Delete this record?"} onClose={onClose}><p className="dialog-copy">{isArchive ? `“${dialog.row.name}” will be removed from your active account list and overview totals. Its transaction history remains recorded.` : `This removes “${recordName}” from your records.`}</p><ErrorNotice message={error} /><div className="dialog-actions"><button className="secondary-button" onClick={onClose}>Keep record</button><LoadingButton className="danger-button" busy={busy} loadingLabel={isArchive ? "Archiving account…" : "Deleting record…"} onClick={async event => { const panel = event.currentTarget.closest('[role="dialog"]'); setBusy(true); setError(""); try { await onDelete(dialog.row); } catch (error) { setError(formErrorMessage(error, { context: isArchive ? "archive" : "remove" })); focusFormError(panel); } finally { setBusy(false); } }}>{isArchive ? "Archive account" : "Delete record"}</LoadingButton></div></Modal>;
   }
   const fields = dialogFields(screen, kind, values, set, accounts, categories, goals, dialog);
   const heading = ({ contribute: "Record a contribution", withdraw: "Record a withdrawal", plan: "Create a savings plan", repayment: "Record a repayment" })[kind] || `${isEdit ? "Edit" : "New"} ${metadata[screen].singular}`;
@@ -464,12 +624,12 @@ function ResourceDialog({ screen, dialog, accounts, categories, goals, navigate,
       : "";
 
   async function submit(event) {
-    event.preventDefault(); setError("");setFieldErrors({});setFormErrors([]);
+    event.preventDefault(); setError(""); setFieldErrors({}); setFormErrors([]);
     const canUpdateLoanInterest = screen === "Loans" && (kind === "create" || isEdit) && !loanHasRepayments && !noInterestLoanLocked;
     const loanInterestPayload = canUpdateLoanInterest ? buildLoanInterestPayload(values, dialog.row, isEdit) : {};
     if (canUpdateLoanInterest && !loanInterestPayload) {
       const field = values.interest_type === "percentage" ? values.interest_frequency === "annual" ? "annual_interest_rate" : "periodic_interest_rate" : "fixed_interest_amount";
-      setFieldErrors({ [field]: loanInterestValidationMessage(values) });setError("Please check the highlighted details.");focusFormError(formRef.current);
+      setFieldErrors({ [field]: loanInterestValidationMessage(values) }); setError("Please check the highlighted details."); focusFormError(formRef.current);
       return;
     }
     setBusy(true);
@@ -504,7 +664,7 @@ function ResourceDialog({ screen, dialog, accounts, categories, goals, navigate,
       await onSaved(isEdit ? `${label[0].toUpperCase()}${label.slice(1)} updated.` : `${label[0].toUpperCase()}${label.slice(1)} created.`);
     } catch (err) {
       const result = normalizeError(err, { context: "record", fields, aliases: { interest_method: "interest_type" } });
-      setFieldErrors(result.fieldErrors);setFormErrors(result.formErrors);setError(result.message);focusFormError(formRef.current);
+      setFieldErrors(result.fieldErrors); setFormErrors(result.formErrors); setError(result.message); focusFormError(formRef.current);
     }
     finally { setBusy(false); }
   }
@@ -591,20 +751,20 @@ function dialogFields(screen, kind, values, set, accounts, categories, goals, di
     const existingMethod = dialog.row?.interest_method || (Number(dialog.row?.annual_interest_rate ?? 0) > 0 ? "annual_percentage" : "none");
     const lockNoInterest = kind === "edit" && existingMethod === "none";
     return [
-    { name: "loan_type", label: "Type", type: "select", options: [["borrowed", "I borrowed"], ["lent", "I lent"]], required: true, disabled: lockFinancialTerms },
-    { name: "person_name", label: "Person or organisation", required: true },
-    { name: "original_amount", label: "Amount", type: "number", min: ".01", step: ".01", required: true, disabled: lockFinancialTerms },
-    { name: "account", label: "Related account", type: "select", options: accounts.map((a) => [a.id, `${a.name} · ${a.currency}`]), required: true, onChange: (value) => { set("account", value); const account = accounts.find((a) => String(a.id) === String(value)); if (account) set("currency", account.currency); } },
-    { name: "currency", label: "Currency", type: "select", options: [["KES", "KES"], ["USD", "USD"]], required: true, disabled: lockFinancialTerms },
-    { name: "loan_date", label: "Date", type: "date", required: true, disabled: lockFinancialTerms },
-    { name: "interest_type", label: "Interest type", type: "select", required: true, disabled: lockFinancialTerms || lockNoInterest, options: [["none", "No interest"], ["percentage", "Percentage interest"], ["fixed_recurring", "Fixed recurring interest"], ["fixed_total", "Fixed total interest"]], onChange: (value) => { set("interest_type", value); if (value === "percentage" && !["annual", "daily", "weekly", "monthly"].includes(values.interest_frequency)) set("interest_frequency", "annual"); if (value === "fixed_recurring" && !["daily", "weekly", "monthly"].includes(values.interest_frequency)) set("interest_frequency", "monthly"); }, hint: lockNoInterest ? "This saved no-interest loan cannot be switched to an interest-bearing agreement." : "Choose the interest agreement recorded for this loan." },
-    ...(["percentage", "fixed_recurring"].includes(values.interest_type) ? [{ name: "interest_frequency", label: "Frequency", type: "select", required: true, disabled: lockFinancialTerms || lockNoInterest, options: values.interest_type === "percentage" ? [["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["annual", "Annually"]] : [["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]] }] : []),
-    ...(values.interest_type === "percentage" && values.interest_frequency === "annual" ? [{ name: "annual_interest_rate", label: "Annual percentage rate (%)", type: "number", min: ".0001", step: ".0001", required: true, disabled: lockFinancialTerms || lockNoInterest, hint: "Enter a positive annual percentage rate, for example 12.5000%." }] : []),
-    ...(values.interest_type === "percentage" && values.interest_frequency !== "annual" ? [{ name: "periodic_interest_rate", label: `Percentage per ${values.interest_frequency} (%)`, type: "number", min: ".0001", step: ".0001", required: true, disabled: lockFinancialTerms || lockNoInterest, hint: ["weekly", "monthly"].includes(values.interest_frequency) ? `Interest applies only after each full ${values.interest_frequency} has completed.` : "Interest applies for each completed day." }] : []),
-    ...(["fixed_recurring", "fixed_total"].includes(values.interest_type) ? [{ name: "fixed_interest_amount", label: values.interest_type === "fixed_total" ? "Agreed total interest" : `Fixed charge per ${values.interest_frequency}`, type: "number", min: ".01", step: ".01", required: true, disabled: lockFinancialTerms || lockNoInterest, hint: values.interest_type === "fixed_total" ? "This agreed total remains payable even if you repay early." : values.fixed_charge_behavior === "proportional_to_principal" ? "Each recurring charge decreases in proportion to the remaining principal." : `This full fixed charge recurs each completed ${values.interest_frequency} until settlement.` }] : []),
-    ...(values.interest_type === "fixed_recurring" ? [{ name: "fixed_charge_behavior", label: "How should recurring charges work?", type: "select", required: true, disabled: lockFinancialTerms || lockNoInterest, options: [["full_until_settled", "Full fixed charge until settlement"], ["proportional_to_principal", "Charge proportional to remaining principal"]], hint: "Choose whether each period keeps the full charge or reduces it with the principal." }] : []),
-    { name: "due_date", label: "Due date (optional)", type: "date", optional: true }, { name: "description", label: "Notes", type: "textarea" },
-  ];
+      { name: "loan_type", label: "Type", type: "select", options: [["borrowed", "I borrowed"], ["lent", "I lent"]], required: true, disabled: lockFinancialTerms },
+      { name: "person_name", label: "Person or organisation", required: true },
+      { name: "original_amount", label: "Amount", type: "number", min: ".01", step: ".01", required: true, disabled: lockFinancialTerms },
+      { name: "account", label: "Related account", type: "select", options: accounts.map((a) => [a.id, `${a.name} · ${a.currency}`]), required: true, onChange: (value) => { set("account", value); const account = accounts.find((a) => String(a.id) === String(value)); if (account) set("currency", account.currency); } },
+      { name: "currency", label: "Currency", type: "select", options: [["KES", "KES"], ["USD", "USD"]], required: true, disabled: lockFinancialTerms },
+      { name: "loan_date", label: "Date", type: "date", required: true, disabled: lockFinancialTerms },
+      { name: "interest_type", label: "Interest type", type: "select", required: true, disabled: lockFinancialTerms || lockNoInterest, options: [["none", "No interest"], ["percentage", "Percentage interest"], ["fixed_recurring", "Fixed recurring interest"], ["fixed_total", "Fixed total interest"]], onChange: (value) => { set("interest_type", value); if (value === "percentage" && !["annual", "daily", "weekly", "monthly"].includes(values.interest_frequency)) set("interest_frequency", "annual"); if (value === "fixed_recurring" && !["daily", "weekly", "monthly"].includes(values.interest_frequency)) set("interest_frequency", "monthly"); }, hint: lockNoInterest ? "This saved no-interest loan cannot be switched to an interest-bearing agreement." : "Choose the interest agreement recorded for this loan." },
+      ...(["percentage", "fixed_recurring"].includes(values.interest_type) ? [{ name: "interest_frequency", label: "Frequency", type: "select", required: true, disabled: lockFinancialTerms || lockNoInterest, options: values.interest_type === "percentage" ? [["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["annual", "Annually"]] : [["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]] }] : []),
+      ...(values.interest_type === "percentage" && values.interest_frequency === "annual" ? [{ name: "annual_interest_rate", label: "Annual percentage rate (%)", type: "number", min: ".0001", step: ".0001", required: true, disabled: lockFinancialTerms || lockNoInterest, hint: "Enter a positive annual percentage rate, for example 12.5000%." }] : []),
+      ...(values.interest_type === "percentage" && values.interest_frequency !== "annual" ? [{ name: "periodic_interest_rate", label: `Percentage per ${values.interest_frequency} (%)`, type: "number", min: ".0001", step: ".0001", required: true, disabled: lockFinancialTerms || lockNoInterest, hint: ["weekly", "monthly"].includes(values.interest_frequency) ? `Interest applies only after each full ${values.interest_frequency} has completed.` : "Interest applies for each completed day." }] : []),
+      ...(["fixed_recurring", "fixed_total"].includes(values.interest_type) ? [{ name: "fixed_interest_amount", label: values.interest_type === "fixed_total" ? "Agreed total interest" : `Fixed charge per ${values.interest_frequency}`, type: "number", min: ".01", step: ".01", required: true, disabled: lockFinancialTerms || lockNoInterest, hint: values.interest_type === "fixed_total" ? "This agreed total remains payable even if you repay early." : values.fixed_charge_behavior === "proportional_to_principal" ? "Each recurring charge decreases in proportion to the remaining principal." : `This full fixed charge recurs each completed ${values.interest_frequency} until settlement.` }] : []),
+      ...(values.interest_type === "fixed_recurring" ? [{ name: "fixed_charge_behavior", label: "How should recurring charges work?", type: "select", required: true, disabled: lockFinancialTerms || lockNoInterest, options: [["full_until_settled", "Full fixed charge until settlement"], ["proportional_to_principal", "Charge proportional to remaining principal"]], hint: "Choose whether each period keeps the full charge or reduces it with the principal." }] : []),
+      { name: "due_date", label: "Due date (optional)", type: "date", optional: true }, { name: "description", label: "Notes", type: "textarea" },
+    ];
   }
   if (screen === "Categories") return [
     { name: "name", label: "Category name", required: true },
@@ -615,9 +775,9 @@ function dialogFields(screen, kind, values, set, accounts, categories, goals, di
 
 function FieldControl({ field, value, set, setError, isEdit, error, onFieldError }) {
   const errorId = `record-${field.name}-error`, hintId = `record-${field.name}-hint`;
-  const onChange = (event) => { setError("");onFieldError(field.name, "");field.onChange ? field.onChange(event.target.type === "checkbox" ? event.target.checked : event.target.value) : set(field.name, event.target.type === "checkbox" ? event.target.checked : event.target.value); };
+  const onChange = (event) => { setError(""); onFieldError(field.name, ""); field.onChange ? field.onChange(event.target.type === "checkbox" ? event.target.checked : event.target.value) : set(field.name, event.target.type === "checkbox" ? event.target.checked : event.target.value); };
   const onInvalid = (event) => {
-    event.preventDefault();onFieldError(field.name, nativeValidationMessage(event.currentTarget));setError("Please check the highlighted details.");focusFormError(event.currentTarget.form);
+    event.preventDefault(); onFieldError(field.name, nativeValidationMessage(event.currentTarget)); setError("Please check the highlighted details."); focusFormError(event.currentTarget.form);
   };
   if (field.type === "checkbox") return <label className="checkbox-field"><input type="checkbox" name={field.name} checked={Boolean(value)} onChange={onChange} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} /><span>{field.label}<FieldError id={errorId} message={error} /></span></label>;
   const common = { name: field.name, value: value ?? "", onChange, onInvalid, required: field.required, disabled: field.disabled, min: field.min, step: field.step, "aria-invalid": error ? true : undefined, "aria-describedby": [field.hint ? hintId : "", error ? errorId : ""].filter(Boolean).join(" ") || undefined };
@@ -657,7 +817,90 @@ function ExchangePage() {
   return <div className="page-content"><div className="page-intro"><div><h1>Exchange rates</h1><p className="muted-text">Check the live rate used for cross-currency transfers.</p></div></div><section className="exchange-panel"><div className="exchange-panel-head"><BadgeDollarSign size={22} /><div><h2>Look up a rate</h2><p>Rates are retrieved from the exchange-rate service configured by Budgetly.</p></div></div><form className="exchange-form" onSubmit={lookup}><label className="field"><span>From</span><select value={from} onChange={(e) => setFrom(e.target.value)}><option>KES</option><option>USD</option></select></label><ArrowRight className="exchange-arrow" size={20} /><label className="field"><span>To</span><select value={to} onChange={(e) => setTo(e.target.value)}><option>USD</option><option>KES</option></select></label><LoadingButton className="primary-button" busy={busy} disabled={from === to} loadingLabel="Checking rate…">Get current rate</LoadingButton></form><ErrorNotice message={error} />{result && <div className="rate-result"><span>1 {result.from} equals</span><strong>{Number(result.rate).toLocaleString(undefined, { maximumFractionDigits: 6 })} {result.to}</strong><small>Source: {result.source} · checked just now. Transfer records keep their original rate.</small></div>}</section><p className="muted-text exchange-note">For transfers, Budgetly records the conversion rate and received amount at the time you create the transfer.</p></div>;
 }
 
-function SettingsPage({ logoutBusy, profile, theme, onThemeChange, onReopenOnboarding, onProfileChange, onLogout, navigate }) {
+function TierDetailed({ access, navigate }) {
+  const isPlus = access.tier === "plus";
+  const limits = access.limits || {};
+  const accountsLimit = limits.accounts || { limit: null, used: 0, unlimited: true };
+  const budgetsLimit = limits.budgets || { limit: null, used: 0, unlimited: true };
+  const savingsGoalsLimit = limits.savings_goals || { limit: null, used: 0, unlimited: true };
+  const entitlementStatus = access.entitlement_status || (isPlus ? "active" : null);
+  const purchaseRequired = access.purchase_required;
+
+  if (isPlus) {
+    return (
+      <section className="tier-detailed" aria-labelledby="tier-detailed-title">
+        <div className="tier-detailed-header">
+          <div>
+            <h2 id="tier-detailed-title">Budgetly Plus <span className="tier-plus">(Lifetime)</span></h2>
+            {entitlementStatus === "active" && <span className="tier-lifetime-badge"><BadgeDollarSign size={14} /> Lifetime access · KSh 1,050 one-time</span>}
+          </div>
+        </div>
+        <div className="tier-usage-grid">
+          <div className="tier-usage-item">
+            <div className="tier-usage-label">Accounts <span className="tier-usage-unlimited">Unlimited</span></div>
+            <div className="tier-usage-bar-wrap">
+              <div className="tier-usage-bar-bg"><div className="tier-usage-bar" style={{ width: "100%" }} /></div>
+              <div className="tier-usage-text"><span className="tier-usage-count">{accountsLimit.used}</span><span className="tier-usage-separator"> / </span><span className="tier-usage-unlimited">Unlimited</span></div>
+            </div>
+          </div>
+          <div className="tier-usage-item">
+            <div className="tier-usage-label">Budgets <span className="tier-usage-unlimited">Unlimited</span></div>
+            <div className="tier-usage-bar-wrap">
+              <div className="tier-usage-bar-bg"><div className="tier-usage-bar" style={{ width: "100%" }} /></div>
+              <div className="tier-usage-text"><span className="tier-usage-count">{budgetsLimit.used}</span><span className="tier-usage-separator"> / </span><span className="tier-usage-unlimited">Unlimited</span></div>
+            </div>
+          </div>
+          <div className="tier-usage-item">
+            <div className="tier-usage-label">Savings goals <span className="tier-usage-unlimited">Unlimited</span></div>
+            <div className="tier-usage-bar-wrap">
+              <div className="tier-usage-bar-bg"><div className="tier-usage-bar" style={{ width: "100%" }} /></div>
+              <div className="tier-usage-text"><span className="tier-usage-count">{savingsGoalsLimit.used}</span><span className="tier-usage-separator"> / </span><span className="tier-usage-unlimited">Unlimited</span></div>
+            </div>
+          </div>
+        </div>
+        <p className="tier-detailed-terms">Your lifetime purchase unlocks unlimited accounts, budgets, and savings goals. No recurring payments.</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="tier-detailed" aria-labelledby="tier-detailed-title">
+      <div className="tier-detailed-header">
+        <div>
+          <h2 id="tier-detailed-title">Free plan <span className="tier-free">(Limited)</span></h2>
+          {purchaseRequired && <span className="tier-lifetime-badge"><BadgeDollarSign size={14} /> Upgrade to Plus · KSh 1,050 one-time</span>}
+        </div>
+        <button className="primary-button" onClick={() => navigate("/payment-required")}>Explore Budgetly Plus <ArrowRight size={15} /></button>
+      </div>
+      <div className="tier-usage-grid">
+        <div className={`tier-usage-item ${accountsLimit.used >= (accountsLimit.limit ?? 2) ? "tier-usage-at-limit" : ""}`}>
+          <div className="tier-usage-label">Accounts {accountsLimit.used >= (accountsLimit.limit ?? 2) && <span className="tier-limit-badge">At limit</span>}</div>
+          <div className="tier-usage-bar-wrap">
+            <div className="tier-usage-bar-bg"><div className="tier-usage-bar" style={{ width: `${Math.min(100, (accountsLimit.used / (accountsLimit.limit ?? 2)) * 100)}%` }} /></div>
+            <div className="tier-usage-text"><span className="tier-usage-count">{accountsLimit.used}</span><span className="tier-usage-separator"> / </span><span className="tier-usage-limit">{accountsLimit.limit ?? 2}</span></div>
+          </div>
+        </div>
+        <div className={`tier-usage-item ${budgetsLimit.used >= (budgetsLimit.limit ?? 2) ? "tier-usage-at-limit" : ""}`}>
+          <div className="tier-usage-label">Budgets {budgetsLimit.used >= (budgetsLimit.limit ?? 2) && <span className="tier-limit-badge">At limit</span>}</div>
+          <div className="tier-usage-bar-wrap">
+            <div className="tier-usage-bar-bg"><div className="tier-usage-bar" style={{ width: `${Math.min(100, (budgetsLimit.used / (budgetsLimit.limit ?? 2)) * 100)}%` }} /></div>
+            <div className="tier-usage-text"><span className="tier-usage-count">{budgetsLimit.used}</span><span className="tier-usage-separator"> / </span><span className="tier-usage-limit">{budgetsLimit.limit ?? 2}</span></div>
+          </div>
+        </div>
+        <div className={`tier-usage-item ${savingsGoalsLimit.used >= (savingsGoalsLimit.limit ?? 1) ? "tier-usage-at-limit" : ""}`}>
+          <div className="tier-usage-label">Savings goals {savingsGoalsLimit.used >= (savingsGoalsLimit.limit ?? 1) && <span className="tier-limit-badge">At limit</span>}</div>
+          <div className="tier-usage-bar-wrap">
+            <div className="tier-usage-bar-bg"><div className="tier-usage-bar" style={{ width: `${Math.min(100, (savingsGoalsLimit.used / (savingsGoalsLimit.limit ?? 1)) * 100)}%` }} /></div>
+            <div className="tier-usage-text"><span className="tier-usage-count">{savingsGoalsLimit.used}</span><span className="tier-usage-separator"> / </span><span className="tier-usage-limit">{savingsGoalsLimit.limit ?? 1}</span></div>
+          </div>
+        </div>
+      </div>
+      <p className="tier-detailed-terms">Free plan includes up to 2 accounts, 2 budgets, and 1 active savings goal. Upgrade to Budgetly Plus for unlimited access.</p>
+    </section>
+  );
+}
+
+function SettingsPage({ logoutBusy, profile, access, theme, onThemeChange, onReopenOnboarding, onProfileChange, onLogout, navigate }) {
   const [form, setForm] = useState({ first_name: profile?.first_name || "", last_name: profile?.last_name || "", email: profile?.email || "", username: profile?.username || "" });
   const [password, setPassword] = useState({ old_password: "", new_password: "", confirm_password: "" });
   const [deleteForm, setDeleteForm] = useState({ password: "", confirmation: "" });
@@ -665,8 +908,8 @@ function SettingsPage({ logoutBusy, profile, theme, onThemeChange, onReopenOnboa
   const [busy, setBusy] = useState(false), [notice, setNotice] = useState("");
   const [failure, setFailure] = useState({ scope: "", result: null });
   const fields = { profile: { first_name: "First name", last_name: "Last name", email: "Email address" }, password: { old_password: "Current password", new_password: "New password", confirm_password: "Confirm new password" }, deleteAccount: { password: "Password" } };
-  function start(scope) { setPendingAction(scope === "deleteAccount" ? "delete" : scope);setBusy(true);setFailure({ scope: "", result: null });setNotice(""); }
-  function showFailure(error, scope, form) { setFailure({ scope, result: normalizeError(error, { context: scope, fields: fields[scope] || {} }) });focusFormError(form); }
+  function start(scope) { setPendingAction(scope === "deleteAccount" ? "delete" : scope); setBusy(true); setFailure({ scope: "", result: null }); setNotice(""); }
+  function showFailure(error, scope, form) { setFailure({ scope, result: normalizeError(error, { context: scope, fields: fields[scope] || {} }) }); focusFormError(form); }
   function clear(scope, name) {
     setFailure(current => {
       if (current.scope !== scope) return current;
@@ -678,11 +921,11 @@ function SettingsPage({ logoutBusy, profile, theme, onThemeChange, onReopenOnboa
   const fieldError = (scope, name) => failure.scope === scope ? failure.result?.fieldErrors[name] : "";
   const feedback = scope => failure.scope === scope ? <ErrorNotice message={failure.result?.message} messages={failure.result?.formErrors} /> : null;
   function invalid(event, scope) {
-    event.preventDefault();const control = event.target;setNotice("");
+    event.preventDefault(); const control = event.target; setNotice("");
     setFailure(current => ({ scope, result: { kind: "validation", message: "Please check the highlighted details.", fieldErrors: { ...(current.scope === scope ? current.result?.fieldErrors : {}), [control.name]: nativeValidationMessage(control) } } }));
     focusFormError(control.form);
   }
-    async function downloadExport() {
+  async function downloadExport() {
     start("export");
     try {
       const paths = [
@@ -705,42 +948,43 @@ function SettingsPage({ logoutBusy, profile, theme, onThemeChange, onReopenOnboa
   }
 
   async function saveProfile(event) {
-    event.preventDefault();const submitted = event.currentTarget;start("profile");
-    try { const updated = await api("/api/auth/profile/", { method: "PATCH", body: jsonBody({ first_name: form.first_name, last_name: form.last_name, email: form.email }) });onProfileChange(updated);setNotice("Profile updated."); }
+    event.preventDefault(); const submitted = event.currentTarget; start("profile");
+    try { const updated = await api("/api/auth/profile/", { method: "PATCH", body: jsonBody({ first_name: form.first_name, last_name: form.last_name, email: form.email }) }); onProfileChange(updated); setNotice("Profile updated."); }
     catch (error) { showFailure(error, "profile", submitted); } finally { setBusy(false); }
   }
   async function changePassword(event) {
-    event.preventDefault();const submitted = event.currentTarget;start("password");
-    try { await api("/api/auth/change-password/", { method: "POST", body: jsonBody(password) });setPassword({ old_password: "", new_password: "", confirm_password: "" });setNotice("Password changed."); }
+    event.preventDefault(); const submitted = event.currentTarget; start("password");
+    try { await api("/api/auth/change-password/", { method: "POST", body: jsonBody(password) }); setPassword({ old_password: "", new_password: "", confirm_password: "" }); setNotice("Password changed."); }
     catch (error) { showFailure(error, "password", submitted); } finally { setBusy(false); }
   }
   async function deleteAccount(event) {
-    event.preventDefault();if (deleteForm.confirmation !== "DELETE") return;const submitted = event.currentTarget;start("deleteAccount");
-    try { await api("/api/auth/delete-account/", { method: "DELETE", body: jsonBody({ password: deleteForm.password }) });sessionStorage.removeItem("budgetly.access");sessionStorage.removeItem("budgetly.refresh");onLogout("/logout"); }
+    event.preventDefault(); if (deleteForm.confirmation !== "DELETE") return; const submitted = event.currentTarget; start("deleteAccount");
+    try { await api("/api/auth/delete-account/", { method: "DELETE", body: jsonBody({ password: deleteForm.password }) }); sessionStorage.removeItem("budgetly.access"); sessionStorage.removeItem("budgetly.refresh"); onLogout("/logout"); }
     catch (error) { showFailure(error, "deleteAccount", submitted); } finally { setBusy(false); }
   }
   return <div className="page-content">
     <div className="page-intro"><div><h1>Settings</h1><p className="muted-text">Manage the personal details and sign-in credentials on your account.</p></div></div>
     {notice && <p className="inline-notice" role="status"><Check size={16} />{notice}</p>}
+    {access && <TierDetailed access={access} navigate={navigate} />}
     <div className="settings-grid">
       <section className="settings-section"><div className="section-heading"><div><h2>Personal details</h2><p>Your profile information</p></div></div>
         {!profileDisplayName(profile, "") && <p className="muted-text">Add your name so Budgetly can greet you. Your sign-in username stays the same.</p>}
         <form className="settings-form" onSubmit={saveProfile} onInvalid={event => invalid(event, "profile")}>
           {feedback("profile")}
           <SettingsField label="Username" name="username" value={form.username} disabled />
-          <div className="form-row">{["first_name", "last_name"].map(name => <SettingsField key={name} label={fields.profile[name]} name={name} value={form[name]} error={fieldError("profile", name)} onChange={value => { setForm({ ...form, [name]: value });clear("profile", name); }} />)}</div>
-          <SettingsField label="Email address" name="email" type="email" required value={form.email} error={fieldError("profile", "email")} onChange={value => { setForm({ ...form, email: value });clear("profile", "email"); }} />
+          <div className="form-row">{["first_name", "last_name"].map(name => <SettingsField key={name} label={fields.profile[name]} name={name} value={form[name]} error={fieldError("profile", name)} onChange={value => { setForm({ ...form, [name]: value }); clear("profile", name); }} />)}</div>
+          <SettingsField label="Email address" name="email" type="email" required value={form.email} error={fieldError("profile", "email")} onChange={value => { setForm({ ...form, email: value }); clear("profile", "email"); }} />
           <LoadingButton className="primary-button" busy={busy && pendingAction === "profile"} disabled={busy} loadingLabel="Saving profile…">Save profile</LoadingButton>
         </form>
       </section>
       <section className="settings-section"><div className="section-heading"><div><h2>Password &amp; security</h2><p>Change a known password or reset one you’ve forgotten.</p></div></div>
         <form className="settings-form" onSubmit={changePassword} onInvalid={event => invalid(event, "password")}>
           {feedback("password")}
-          {Object.keys(fields.password).map(name => <PasswordInput key={name} label={fields.password[name]} name={name} value={password[name]} error={fieldError("password", name)} onChange={value => { setPassword({ ...password, [name]: value });clear("password", name); }} />)}
+          {Object.keys(fields.password).map(name => <PasswordInput key={name} label={fields.password[name]} name={name} value={password[name]} error={fieldError("password", name)} onChange={value => { setPassword({ ...password, [name]: value }); clear("password", name); }} />)}
           <LoadingButton className="secondary-button" busy={busy && pendingAction === "password"} disabled={busy} loadingLabel="Updating password…">Update password</LoadingButton>
         </form>
         <button className="settings-reset-link" type="button" onClick={() => navigate("/forgot-password")}>Forgot your password? Reset it <ArrowRight size={15} /></button>
-        <GoogleAccountLink key={profile?.id} profile={profile} theme={theme} busy={busy} logoutBusy={logoutBusy} onBusyChange={active => { setBusy(active);if (active) setPendingAction("google"); }} />
+        <GoogleAccountLink key={profile?.id} profile={profile} theme={theme} busy={busy} logoutBusy={logoutBusy} onBusyChange={active => { setBusy(active); if (active) setPendingAction("google"); }} />
         <div className="settings-session"><h3>Session</h3><p>The app stores this session’s tokens in this browser tab. Signing out sends the refresh token to Budgetly’s revocation endpoint.</p><LoadingButton className="text-button danger-text" announce={false} busy={logoutBusy} loadingLabel="Signing out…" onClick={() => onLogout("/logout")}>Sign out <ArrowRight size={15} /></LoadingButton></div>
       </section>
       <section className="settings-section"><div className="section-heading"><div><h2>Appearance</h2><p>Choose how Budgetly looks on this device.</p></div></div><div className="settings-form"><label className="field"><span>Theme</span><select value={theme} onChange={event => onThemeChange(event.target.value)}><option value="light">Light · luminous mist</option><option value="dark">Dark · midnight blue</option></select></label><button type="button" className="text-button" onClick={onReopenOnboarding}>Reopen getting started guide <ArrowRight size={15} /></button></div></section>
@@ -758,7 +1002,7 @@ function SettingsPage({ logoutBusy, profile, theme, onThemeChange, onReopenOnboa
       </div>
       <form className="settings-form" onSubmit={deleteAccount} onInvalid={event => invalid(event, "deleteAccount")}>
         {feedback("deleteAccount")}
-        <PasswordInput label="Password" name="password" value={deleteForm.password} error={fieldError("deleteAccount", "password")} onChange={value => { setDeleteForm({ ...deleteForm, password: value });clear("deleteAccount", "password"); }} />
+        <PasswordInput label="Password" name="password" value={deleteForm.password} error={fieldError("deleteAccount", "password")} onChange={value => { setDeleteForm({ ...deleteForm, password: value }); clear("deleteAccount", "password"); }} />
         <SettingsField label="Type DELETE to confirm" name="confirmation" value={deleteForm.confirmation} onChange={value => setDeleteForm({ ...deleteForm, confirmation: value })} required />
         <LoadingButton className="danger-button" busy={busy && pendingAction === "delete"} disabled={busy || deleteForm.confirmation !== "DELETE"} loadingLabel="Deleting account…">Delete account and records</LoadingButton>
       </form>

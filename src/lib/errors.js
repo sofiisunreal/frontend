@@ -159,6 +159,18 @@ export function normalizeError(error, { context = "default", fields, aliases = {
   if (status === 401 && error?.sessionUnresolved) return result("session-unresolved", "We couldn’t confirm your sign-in right now. Your saved sign-in has been kept. Please try again.", { retryable: true });
   if (status === 401) return result("authentication", context === "login" ? "The username or password you entered is incorrect." : "Your session has expired. Please sign in again.");
   if (status === 403 && data?.code === "payment_required") return result("payment-required", "Lifetime access is required for financial features. Check your access or unlock Budgetly to continue.", { action: "payment" });
+  if (status === 403 && data?.code === "free_limit_reached") {
+    const resourceMessages = {
+      accounts: "You have reached the Free plan limit of 2 accounts. Upgrade to Plus for unlimited accounts.",
+      budgets: "You have reached the Free plan limit of 2 budgets. Upgrade to Plus for unlimited budgets.",
+      savings_goals: "You have reached the Free plan limit of 1 active savings goal. Upgrade to Plus for unlimited savings goals.",
+    };
+    const limitName = data.limit_name;
+    const message = limitName && resourceMessages[limitName]
+      ? resourceMessages[limitName]
+      : "You have reached a Free plan limit. Upgrade to Plus for more.";
+    return result("free-limit", message, { action: "upgrade" });
+  }
   if (status === 403 && context === "login") return result("authentication", "We couldn't sign you in with those details. Check your username and password, or use password reset.");
   if (status === 429) return result("rate-limit", payment ? "Payment checks are temporarily limited. Wait a moment, then check again before making another payment." : "You've made several requests in a short time. Wait a moment, then try again.", { retryable: true });
   if (status >= 500) {

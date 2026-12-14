@@ -28,6 +28,11 @@ test('completion reads the owned purchase, posts server verification and reads f
  await getPurchase(reference);await verifyPurchase(reference);assert.deepEqual(await getAccessStatus(),unpaid);
  assert.deepEqual(calls,[{path:`/api/billing/purchases/${reference}/`,method:'GET'},{path:`/api/billing/purchases/${reference}/verify/`,method:'POST'},{path:'/api/billing/access/',method:'GET'}]);
 });
+test('access API retains the validated backend Freemium tier and usage contract',async()=>{
+ const contract={tier:'free',has_plus_access:false,has_lifetime_access:false,entitlement_status:null,purchase_required:true,limits:{accounts:{limit:2,used:1,unlimited:false},budgets:{limit:2,used:0,unlimited:false},savings_goals:{limit:1,used:1,unlimited:false}}};
+ globalThis.fetch=async(endpoint,options)=>{assert.equal(endpoint.pathname,'/api/billing/access/');assert.equal(options.cache,'no-store');return json(contract);};
+ assert.deepEqual(await getAccessStatus(),contract);
+});
 test('unsafe returned checkout URLs and references are rejected without a fallback provider request',async()=>{
  for(const body of [{reference,authorization_url:'https://other.invalid/checkout'},{reference:'bgt_example',authorization_url:url}]){let calls=0;globalThis.fetch=async()=>{calls++;return json(body,201);};await assert.rejects(initializeLifetimePurchase());assert.equal(calls,1);}
  let calls=0;globalThis.fetch=async()=>{calls++;return json(purchase);};await assert.rejects(getPurchase('bgt_example'));await assert.rejects(verifyPurchase('../other'));assert.equal(calls,0);

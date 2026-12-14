@@ -31,7 +31,43 @@ export function hasLifetimeAccess(data) {
 export function validateAccessStatus(data) {
   const statuses = [null, "active", ...INACTIVE_ENTITLEMENTS];
   if (!data || typeof data.has_lifetime_access !== "boolean" || typeof data.purchase_required !== "boolean" || !statuses.includes(data.entitlement_status) || data.purchase_required === data.has_lifetime_access || data.has_lifetime_access !== (data.entitlement_status === "active")) throw new Error("Budgetly returned an incomplete access status. Please check again.");
-  return { has_lifetime_access: data.has_lifetime_access, entitlement_status: data.entitlement_status, purchase_required: data.purchase_required };
+  const hasPlusFields = ["tier", "has_plus_access", "limits"].some(key => Object.hasOwn(data, key));
+  if (!hasPlusFields) {
+    // Older API snapshots remain readable for the existing payment flow.
+    return { has_lifetime_access: data.has_lifetime_access, entitlement_status: data.entitlement_status, purchase_required: data.purchase_required };
+  }
+
+  const resources = ["accounts", "budgets", "savings_goals"];
+  const validCount = value => Number.isSafeInteger(value) && value >= 0;
+  if (!["free", "plus"].includes(data.tier)
+    || typeof data.has_plus_access !== "boolean"
+    || data.has_plus_access !== data.has_lifetime_access
+    || data.tier !== (data.has_plus_access ? "plus" : "free")
+    || !data.limits || typeof data.limits !== "object" || Array.isArray(data.limits)
+    || resources.some(name => {
+      const item = data.limits[name];
+      return !item || typeof item !== "object" || Array.isArray(item)
+        || !(item.limit === null || validCount(item.limit))
+        || !validCount(item.used)
+        || typeof item.unlimited !== "boolean"
+        || item.unlimited !== (data.tier === "plus")
+        || (item.unlimited && item.limit !== null)
+        || (!item.unlimited && item.limit === null);
+    })) {
+    throw new Error("Budgetly returned an incomplete access status. Please check again.");
+  }
+  return {
+    tier: data.tier,
+    has_plus_access: data.has_plus_access,
+    has_lifetime_access: data.has_lifetime_access,
+    entitlement_status: data.entitlement_status,
+    purchase_required: data.purchase_required,
+    limits: Object.fromEntries(resources.map(name => [name, {
+      limit: data.limits[name].limit,
+      used: data.limits[name].used,
+      unlimited: data.limits[name].unlimited,
+    }])),
+  };
 }
 
 export function validatePurchase(data, reference, verified = false) {

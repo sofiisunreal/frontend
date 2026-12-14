@@ -261,7 +261,7 @@ export default function App() {
         </div>
       </header>
       <LegalUpdateNotice navigate={navigate} screen={screen} />
-      {screen ? <FinancePage key={screen} logoutBusy={signingOut} screen={screen} initialAction={query.get("new")} profile={profile} theme={theme} onThemeChange={setTheme} onProfileChange={setProfile} onReopenOnboarding={reopenOnboarding} navigate={navigate} /> : <section className="page-content not-found"><h1>That page isn’t here.</h1><p className="muted-text">The address may have changed, or the page may not exist.</p><button className="primary-button" onClick={() => navigate("/")}>Back to overview <ArrowRight size={15} /></button></section>}
+      {screen ? <FinancePage key={screen} logoutBusy={signingOut} screen={screen} initialAction={query.get("new")} profile={profile} access={access.data} onRefreshAccess={refreshAccess} theme={theme} onThemeChange={setTheme} onProfileChange={setProfile} onReopenOnboarding={reopenOnboarding} navigate={navigate} /> : <section className="page-content not-found"><h1>That page isn’t here.</h1><p className="muted-text">The address may have changed, or the page may not exist.</p><button className="primary-button" onClick={() => navigate("/")}>Back to overview <ArrowRight size={15} /></button></section>}
     </main>
   </div></AccountLegalProvider>;
 }

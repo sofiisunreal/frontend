@@ -28,6 +28,21 @@ export function hasLifetimeAccess(data) {
   return data?.has_lifetime_access === true && data.entitlement_status === "active" && data.purchase_required === false;
 }
 
+export function hasValidAccess(data) {
+  if (!data) return false;
+  // Plus users with active entitlement
+  if (hasLifetimeAccess(data)) return true;
+  // Free users who never had Plus: all conditions must hold
+  if (
+    data.tier === "free" &&
+    data.has_plus_access === false &&
+    data.has_lifetime_access === false &&
+    data.entitlement_status === null &&
+    data.purchase_required === true
+  ) return true;
+  return false;
+}
+
 export function validateAccessStatus(data) {
   const statuses = [null, "active", ...INACTIVE_ENTITLEMENTS];
   if (!data || typeof data.has_lifetime_access !== "boolean" || typeof data.purchase_required !== "boolean" || !statuses.includes(data.entitlement_status) || data.purchase_required === data.has_lifetime_access || data.has_lifetime_access !== (data.entitlement_status === "active")) throw new Error("Budgetly returned an incomplete access status. Please check again.");

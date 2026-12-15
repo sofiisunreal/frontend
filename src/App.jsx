@@ -13,7 +13,7 @@ import { friendlyErrorMessage } from "./lib/errors";
 import { profileDisplayName } from "./lib/profile";
 import { disableGoogleAutoSelect } from "./lib/googleIdentity";
 import { getAccessStatus } from "./lib/billingApi";
-import { clearPendingPurchaseReference, hasLifetimeAccess, paymentReturnReference, pendingPurchaseReference, rememberPurchaseReference, validateAccessStatus } from "./lib/billingState.js";
+import { clearPendingPurchaseReference, hasLifetimeAccess, hasValidAccess, paymentReturnReference, pendingPurchaseReference, rememberPurchaseReference, validateAccessStatus } from "./lib/billingState.js";
 import { PaymentAccessLoading, PaymentCompletePage, PaymentRequiredPage } from "./pages/PaymentPages";
 import "./index.css";
 import "./styles/orbit-theme.css";
@@ -172,7 +172,7 @@ export default function App() {
   const isPaymentRequiredPath = pathname === "/payment-required";
   const accountManagement = pathname === "/settings" || pathname === "/help";
   const billingBypass = isPublicDocument || isLandingPath || isRecoveryPath || isPaymentRequiredPath || isPaymentCompletePath || accountManagement;
-  const confirmedAccess = access.state === "ready" && hasLifetimeAccess(access.data);
+  const hasAccess = access.state === "ready" && hasValidAccess(access.data);
   const enforceAccess = paymentEnforcementEnabled || serverPaymentRequired;
   const resumeReference = pendingPurchaseReference(profile?.id);
   const authPaymentDestination = resumeReference ? `/payment/complete?reference=${encodeURIComponent(resumeReference)}` : query.get("returnTo") === "payment-required" ? "/payment-required" : null;
@@ -217,16 +217,16 @@ export default function App() {
     if (sessionState === "signed-out" && !isAuthPath && !isPublicDocument && !isLandingPath && !isPaymentCompletePath) destination = isPaymentRequiredPath ? "/login?returnTo=payment-required" : "/login";
     else if (sessionState === "signed-in" && isAuthPath && !isRecoveryPath) {
       // With enforcement off, billing outages must not delay existing users.
-      if (!enforceAccess || authDestination || ["ready", "unavailable"].includes(access.state)) destination = authDestination || (enforceAccess && !confirmedAccess ? "/payment-required" : "/");
+      if (!enforceAccess || authDestination || ["ready", "unavailable"].includes(access.state)) destination = authDestination || (enforceAccess && !hasAccess ? "/payment-required" : "/");
     }
-    else if (sessionState === "signed-in" && enforceAccess && !billingBypass && !isAuthPath && ["ready", "unavailable"].includes(access.state) && !confirmedAccess) destination = "/payment-required";
+    else if (sessionState === "signed-in" && enforceAccess && !billingBypass && !isAuthPath && ["ready", "unavailable"].includes(access.state) && !hasAccess) destination = "/payment-required";
     if (!destination) return;
     // URL synchronization follows the guarded render. Protected content is
     // never mounted while the future payment gate is deciding access.
     let current = true;
     queueMicrotask(() => { if (current) navigate(destination, { replace: true }); });
     return () => { current = false; };
-  }, [sessionState, isAuthPath, isRecoveryPath, isPublicDocument, isLandingPath, isPaymentCompletePath, isPaymentRequiredPath, billingBypass, access.state, confirmedAccess, authDestination, enforceAccess, navigate]);
+  }, [sessionState, isAuthPath, isRecoveryPath, isPublicDocument, isLandingPath, isPaymentCompletePath, isPaymentRequiredPath, billingBypass, access.state, hasAccess, authDestination, enforceAccess, navigate]);
 
   if (["checking", "unavailable"].includes(sessionState)) return <StartupLoading error={sessionError} onRetry={() => { setSessionError("");setSessionState("checking");setValidationAttempt(value => value + 1); }} onSignOut={() => navigate("/logout")} />;
   if (isLandingPath) return <LandingPage navigate={navigate} theme={theme} onThemeChange={setTheme} />;
@@ -234,8 +234,8 @@ export default function App() {
   if (isPaymentCompletePath) return <PaymentCompletePage key={`${profile?.id || "signed-out"}:${query.get("reference") || "missing"}`} path={path} profile={profile} isAuthenticated={sessionState === "signed-in"} onAccessChecked={paymentAccessChecked} navigate={navigate} theme={theme} onThemeChange={setTheme} />;
   if (sessionState === "signed-out" || isRecoveryPath) return <AuthPage key={pathname} path={isAuthPath ? path : "/login"} theme={theme} onThemeChange={setTheme} navigate={navigate} onAuthenticated={completeAuthentication} onSessionStarted={validateAuthentication} onSessionCleared={() => { clearSession();clearPrivateState(true);setSessionError("");setSessionState("signed-out"); }} />;
   if (isAuthPath) return <StartupLoading />;
-  if (isPaymentRequiredPath || (enforceAccess && !billingBypass && !confirmedAccess && access.state === "unavailable")) return <PaymentRequiredPage profile={profile} access={access} onRefreshAccess={refreshAccess} navigate={navigate} theme={theme} onThemeChange={setTheme} />;
-  if (enforceAccess && !billingBypass && !confirmedAccess) return access.state === "ready" ? <PaymentRequiredPage profile={profile} access={access} onRefreshAccess={refreshAccess} navigate={navigate} theme={theme} onThemeChange={setTheme} /> : <PaymentAccessLoading navigate={navigate} theme={theme} onThemeChange={setTheme} />;
+  if (isPaymentRequiredPath || (enforceAccess && !billingBypass && !hasAccess && access.state === "unavailable")) return <PaymentRequiredPage profile={profile} access={access} onRefreshAccess={refreshAccess} navigate={navigate} theme={theme} onThemeChange={setTheme} />;
+  if (enforceAccess && !billingBypass && !hasAccess) return access.state === "ready" ? <PaymentRequiredPage profile={profile} access={access} onRefreshAccess={refreshAccess} navigate={navigate} theme={theme} onThemeChange={setTheme} /> : <PaymentAccessLoading navigate={navigate} theme={theme} onThemeChange={setTheme} />;
 
   const screen = routeScreens[sessionState === "signed-in" && isAuthPath && !isRecoveryPath ? "/" : pathname] || "";
   const title = profileDisplayName(profile);
